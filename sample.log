@@ -1,0 +1,11 @@
+2026-12-16T10:00:01 GET /api/users 200 12ms
+2026-12-16T10:00:02 GET /api/users 200 15ms
+2026-12-16T10:00:03 POST /api/login 200 40ms
+2026-12-16T10:00:04 GET /api/orders 500 230ms
+2026-12-16T10:00:05 GET /api/users 404 5ms
+2026-12-16T10:00:06 GET /health 200 2ms
+2026-12-16T10:00:07 GET /api/orders 502 310ms
+2026-12-16T10:00:08 POST /api/login 401 20ms
+2026-12-16T10:00:09 GET /health 200 2ms
+this line is broken
+2026-12-16T10:00:10 GET /api/users 200 11ms
