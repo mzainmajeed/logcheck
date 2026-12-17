@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+   workflow_dispatch:
+
+jobs:
+  build:
+    run-on: ubuntu-latest
+    steps:
+      - name: Download the code
+        uses: action/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo files
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run clippy (linter)
+        run: cargo clippy -- -D warnings
+
+      - name: Run tests
+        run: cargo test
+
+      - name: Build release version
+        run: cargo build --release
+
+      - name: Upload the built program
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcheck-linux
+          path: target/release/logcheck
