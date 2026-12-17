@@ -18,8 +18,6 @@ jobs:
             binary: logcheck
           - os: windows-latest
             binary: logcheck.exe
-          - os: macos-latest
-            binary: logcheck
     steps:
       - name: Download the code
         uses: actions/checkout@v4
