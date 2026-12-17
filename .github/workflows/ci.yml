@@ -3,11 +3,23 @@ name: CI
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            binary: logcheck
+          - os: windows-latest
+            binary: logcheck.exe
+          - os: macos-latest
+            binary: logcheck
     steps:
       - name: Download the code
         uses: actions/checkout@v4
@@ -21,9 +33,11 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
+        if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check
 
       - name: Run clippy (linter)
+        if: matrix.os == 'ubuntu-latest'
         run: cargo clippy -- -D warnings
 
       - name: Run tests
@@ -35,5 +49,5 @@ jobs:
       - name: Upload the built program
         uses: actions/upload-artifact@v4
         with:
-          name: logcheck-linux
-          path: target/release/logcheck
+          name: logcheck-${{ matrix.os }}
+          path: target/release/${{ matrix.binary }}
