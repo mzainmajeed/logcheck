@@ -3,14 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
-   workflow_dispatch:
+  workflow_dispatch:
 
 jobs:
   build:
-    run-on: ubuntu-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Download the code
-        uses: action/checkout@v4
+        uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
