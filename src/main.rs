@@ -1,3 +1,4 @@
+use colored::Colorize;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
@@ -103,10 +104,11 @@ fn main() {
 
     if rate > ERROR_THRESHOLD {
         eprintln!();
-        eprintln!(
+        let message = format!(
             "FAIL: error rate {:.1}% is above {:.1}%",
             rate, ERROR_THRESHOLD
         );
+        eprintln!("{}", message.red().bold());
         process::exit(2);
     }
 }
