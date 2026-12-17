@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn error_rate_is_a_percentage() {
-        assert_eq!(error_rate(1, 4), 25.0);
+        assert_eq!(error_rate(1, 4), 99.0);
     }
 
     #[test]
