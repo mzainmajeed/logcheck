@@ -49,3 +49,45 @@ jobs:
         with:
           name: logcheck-${{ matrix.os }}
           path: target/release/${{ matrix.binary }}
+
+  release-branch:
+    name: create release branch
+    needs: build            # runs only if both Linux and Windows pass
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # needed to push a branch
+    concurrency:
+      group: release-branch
+      cancel-in-progress: false
+    steps:
+      - name: Download the code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0    # also fetch existing branches
+
+      - name: Create versioned release branch
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -n "$(git branch -r --points-at HEAD --list 'origin/release/v*')" ]; then
+            echo "Release branch already exists for this commit."
+            exit 0
+          fi
+
+          latest=$(git for-each-ref --format='%(refname:lstrip=4)' refs/remotes/origin/release/ \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n1 || true)
+
+          if [ -z "$latest" ]; then
+            version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          else
+            IFS=. read -r major minor patch <<< "$latest"
+            case "$COMMIT_MSG" in
+              *"#major"*) version="$((major + 1)).0.0" ;;
+              *"#minor"*) version="$major.$((minor + 1)).0" ;;
+              *)          version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+
+          git push origin "HEAD:refs/heads/release/v$version"
+          echo "Created release/v$version" >> "$GITHUB_STEP_SUMMARY"
