@@ -50,44 +50,92 @@ jobs:
           name: logcheck-${{ matrix.os }}
           path: target/release/${{ matrix.binary }}
 
-  release-branch:
-    name: create release branch
+  release:
+    name: create release branch and release
     needs: build            # runs only if both Linux and Windows pass
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
-      contents: write       # needed to push a branch
+      contents: write       # push branches, create tags and releases
     concurrency:
-      group: release-branch
+      group: release
       cancel-in-progress: false
     steps:
       - name: Download the code
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0    # also fetch existing branches
+          fetch-depth: 0    # also fetch existing branches and tags
 
       - name: Create versioned release branch
+        id: branch
         env:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          if [ -n "$(git branch -r --points-at HEAD --list 'origin/release/v*')" ]; then
-            echo "Release branch already exists for this commit."
+          list_versions() {
+            git for-each-ref "$@" --format='%(refname:lstrip=4)' refs/remotes/origin/release/ \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V
+          }
+
+          # On a re-run, reuse the branch already made for this commit
+          version=$(list_versions --points-at HEAD | tail -n1 || true)
+
+          if [ -z "$version" ]; then
+            latest=$(list_versions | tail -n1 || true)
+            if [ -z "$latest" ]; then
+              version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+            else
+              IFS=. read -r major minor patch <<< "$latest"
+              case "$COMMIT_MSG" in
+                *"#major"*) version="$((major + 1)).0.0" ;;
+                *"#minor"*) version="$major.$((minor + 1)).0" ;;
+                *)          version="$major.$minor.$((patch + 1))" ;;
+              esac
+            fi
+            git push origin "HEAD:refs/heads/release/v$version"
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release branch: release/v$version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download the built programs
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+
+      - name: Create GitHub release with notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.branch.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "Release v$VERSION already exists."
             exit 0
           fi
 
-          latest=$(git for-each-ref --format='%(refname:lstrip=4)' refs/remotes/origin/release/ \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n1 || true)
+          # Package the programs
+          chmod +x dist/logcheck-ubuntu-latest/logcheck
+          tar -czf "logcheck-v$VERSION-linux.tar.gz" -C dist/logcheck-ubuntu-latest logcheck
+          cp dist/logcheck-windows-latest/logcheck.exe "logcheck-v$VERSION-windows.exe"
 
-          if [ -z "$latest" ]; then
-            version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          # Find the version just before this one
+          previous=$( { git for-each-ref --format='%(refname:lstrip=4)' refs/remotes/origin/release/ \
+            | sed 's/^v//'; echo "$VERSION"; } | sort -uV | grep -Fxm1 -B1 "$VERSION" | head -n1)
+
+          if [ "$previous" = "$VERSION" ]; then
+            range="HEAD"
           else
-            IFS=. read -r major minor patch <<< "$latest"
-            case "$COMMIT_MSG" in
-              *"#major"*) version="$((major + 1)).0.0" ;;
-              *"#minor"*) version="$major.$((minor + 1)).0" ;;
-              *)          version="$major.$minor.$((patch + 1))" ;;
-            esac
+            range="origin/release/v$previous..HEAD"
           fi
 
-          git push origin "HEAD:refs/heads/release/v$version"
-          echo "Created release/v$version" >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Commits in this release"
+            git log "$range" --pretty='- %s (%h) by %an'
+          } > notes.md
+
+          gh release create "v$VERSION" \
+            "logcheck-v$VERSION-linux.tar.gz" "logcheck-v$VERSION-windows.exe" \
+            --target "$GITHUB_SHA" \
+            --title "logcheck v$VERSION" \
+            --notes-file notes.md \
+            --generate-notes
+
+          echo "Release: v$VERSION" >> "$GITHUB_STEP_SUMMARY"
