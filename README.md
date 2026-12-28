@@ -24,3 +24,13 @@ can be used as a pass/fail check in a pipeline.
 GitHub Actions runs the formatting check, clippy, the tests and a
 release build on every push to `main`. The built binary is uploaded
 as an artifact named `logcheck-linux`.
+
+## Releases
+
+Every push or merge to `main` is tested and built on Linux and Windows.
+If both pass, GitHub Actions creates a `release/vX.Y.Z` branch and a GitHub
+Release with release notes and downloadable programs.
+
+- Default: patch version goes up (0.2.2 to 0.2.3)
+- `#minor` in the commit message: 0.2.2 to 0.3.0
+- `#major` in the commit message: 0.2.2 to 1.0.0
