@@ -54,6 +54,7 @@ fn main() {
 
     let mut total: u32 = 0;
     let mut success: u32 = 0;
+    let mut redirects: u32 = 0;
     let mut client_errors: u32 = 0;
     let mut server_errors: u32 = 0;
     let mut skipped: u32 = 0;
@@ -68,6 +69,7 @@ fn main() {
                 total += 1;
                 match entry.status {
                     200..=299 => success += 1,
+                    300..=399 => redirects += 1,
                     400..=499 => client_errors += 1,
                     500..=599 => server_errors += 1,
                     _ => {}
@@ -85,6 +87,7 @@ fn main() {
     println!("=== logcheck report ===");
     println!("Total requests : {}", total);
     println!("2xx success    : {}", success);
+    println!("3xx redirects  : {}", redirects);
     println!("4xx client err : {}", client_errors);
     println!("5xx server err : {}", server_errors);
     println!("Error rate     : {:.1}%", rate);
