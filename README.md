@@ -34,4 +34,3 @@ Release with release notes and downloadable programs.
 - Default: patch version goes up (0.2.2 to 0.2.3)
 - `#minor` in the commit message: 0.2.2 to 0.3.0
 - `#major` in the commit message: 0.2.2 to 1.0.0
-Release practice.
